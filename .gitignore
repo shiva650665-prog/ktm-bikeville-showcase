@@ -3,3 +3,5 @@ node_modules
 .studio
 .shots
 *.log
+
+.vercel
