@@ -1,0 +1,3 @@
+import { studio, save, root } from './lib.mjs'; const s = await studio();
+await Promise.all(process.argv.slice(2).map(async k => { const p = await s.open(); const r = await p.evaluate(k => window.shootBike(k), k); save(`${root}/.studio/${k}.png`, r.png); save(`${root}/.studio/${k}-map.webp`, r.map);
+console.log(k, r.w, r.h, await p.evaluate(() => { const T = window.T, g = document.createElement('canvas').getContext('webgl2'); return JSON.stringify({ build: T.built - T.t0 | 0, shot: T.shot - T.built | 0, rest: T.done - T.shot | 0, gpu: g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL) }); })); })); await s.close();

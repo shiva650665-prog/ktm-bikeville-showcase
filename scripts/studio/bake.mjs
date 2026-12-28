@@ -1,0 +1,4 @@
+// node scripts/studio/bake.mjs [bike id ...]   Writes public/models/<id>-0.bin (close up) and -1.bin (line-up, phones).
+import { studio, save, root, reals } from './lib.mjs';
+const IDS = { 'rc-390': 'rc', '390-enduro-r': 'end', '350-exc-f': 'exc', '1390-super-duke-r': 'duke', '1290-super-adventure-s': 'adv' }, only = process.argv.slice(2), s = await studio();
+for (const [id, key] of Object.entries(IDS)) { if (only.length && !only.includes(id)) continue; const t = Date.now(), p = await s.open(reals().includes(key) ? [key] : []); const f = await p.evaluate(k => window.bakeBike(k, window.studioRenderer()), key); f.forEach((x, i) => save(`${root}/public/models/${id}-${x.tex ? x.tex + '.webp' : i + '.bin'}`, x.data)); console.log(id, f.filter(x => !x.tex).map(x => `${x.tris | 0} triangles ${x.kb} KB`).join(', '), Date.now() - t, 'ms'); await p.close(); } await s.close();

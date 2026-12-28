@@ -33,6 +33,8 @@ A one-page 3D motorcycle showroom. You walk in through a film, five bikes ride i
 
 <div align="center">
 
+> **Three of the five bikes are on show for now.** The 350 EXC-F and 1290 Super Adventure S come back when their real 3D models are ready: empty the `LATER` list in `lib/data.js`.
+
 **Logo film** &nbsp;→&nbsp; **Walk into the showroom** &nbsp;→&nbsp; **Five bikes ride in** &nbsp;→&nbsp; **Configure one** &nbsp;→&nbsp; **Riders gallery** &nbsp;→&nbsp; **Five leaning doors** &nbsp;→&nbsp; **A bike comes apart** &nbsp;→&nbsp; **Rider reels** &nbsp;→&nbsp; **Buy or sell** &nbsp;→&nbsp; **The last ride**
 
 <table>
@@ -179,3 +181,7 @@ It does not have to be bikes. Cars, watches, shoes or guitars work the same way:
 **Start here → [prompts.md](prompts.md)**
 
 </div>
+
+## Smooth on small laptops
+
+The films are played from a few big files (`p00.bin` ...) made by `npm run pack`. Run it after a film was rendered again, then raise `?v=` in `lib/film.js`. `node scripts/smooth.mjs` measures how even the walk into the showroom runs. Until the 3D bikes are ready, photos stand in for them.

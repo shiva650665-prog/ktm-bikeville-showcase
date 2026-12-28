@@ -1,0 +1,3 @@
+// peek.mjs <label:expression> ...  renders single pictures, one page each, so a scene can be checked quickly
+import { studio, save, root } from './lib.mjs'; const s = await studio(), jobs = process.argv.slice(2); let next = 0;
+await Promise.all([0, 1, 2].map(async () => { while (next < jobs.length) { const j = jobs[next++], [n, ...e] = j.split(':'), t = Date.now(), p = await s.open(); try { const d = await p.evaluate(e.join(':')); save(`${root}/.studio/${n}.webp`, d.photo ?? d); } catch (x) { console.log(n, 'FAILED', x.message.slice(0, 400)); } console.log(n, Date.now() - t, 'ms'); await p.close(); } })); await s.close();

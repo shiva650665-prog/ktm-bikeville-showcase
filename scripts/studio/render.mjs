@@ -1,0 +1,26 @@
+// npm run assets [bikes|photos|logo|hero|eng|reels|encode ...]  Renders every picture and film. Finished files are skipped, so it can be stopped and resumed.
+import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { studio, save, root } from './lib.mjs';
+const only = process.argv.slice(2), want = k => !only.length || only.includes(k), pub = (...p) => path.join(root, 'public', ...p), tmp = (...p) => path.join(root, '.studio', ...p), pad = n => String(n).padStart(3, '0');
+// the drawn reels are no longer on the site (the blogs play YouTube videos); ask for 'reels' to make them
+const REEL = !only.includes('reels') ? {} : { wheelie: 8, close: 8, burnout: 8, open: 8 }, IDS = { adv: '1290-super-adventure-s', duke: '1390-super-duke-r', exc: '350-exc-f', end: '390-enduro-r', rc: 'rc-390' };
+const jobs = []; // [file, expression, after]
+if (want('bikes')) for (const k in IDS) jobs.push([pub('bikes', IDS[k] + '.json'), `shootBike('${k}')`, r => { save(pub('bikes', IDS[k] + '.webp'), r.photo); fs.writeFileSync(pub('bikes', IDS[k] + '.json'), JSON.stringify({ w: r.w, h: r.h, rear: r.rear, front: r.front, light: r.light })); }]);
+if (want('photos')) { for (const n of ['superman', 'flatout', 'pinerun', 'tuck', 'wheelie', 'stoppie']) jobs.push([pub('photos', n + '.webp'), `api.photo('${n}',800,980)`]); for (const n of ['sell', 'find']) jobs.push([pub('photos', n + '.webp'), `api.photo('${n}',1500,940)`]); }
+if (want('logo')) for (let i = 0; i < 57; i++) jobs.push([tmp('logo', pad(i) + '.jpg'), `api.logo(${i},1280,720)`]);
+const FULL = 300; for (const k of ['hero', 'eng']) if (want(k)) for (let i = 0; i < FULL; i++) jobs.push([pub('film', k, 'full', pad(i) + '.webp'), `api.frame('${k}',${i},${FULL},1600,900)`]);
+if (want('reels')) for (const k in REEL) for (let i = 0; i < REEL[k] * 24; i++) jobs.push([tmp('reel', k, pad(i) + '.jpg'), `api.reel('${k}',${i},540,960)`]);
+const todo = jobs.filter(j => !fs.existsSync(j[0]));
+if (todo.length) { const s = await studio(); let page = await s.open(), kind = ''; const t0 = Date.now(); let n = 0;
+  for (const [file, expr, after] of todo) { const k = expr.replace(/\d+,.*$/, ''); if (k !== kind && kind) { await page.close(); page = await s.open(); } kind = k; const r = await page.evaluate(expr); fs.mkdirSync(path.dirname(file), { recursive: true }); after ? after(r) : save(file, r); if (++n % 40 === 0) console.log(`${n}/${todo.length}`, ((Date.now() - t0) / n | 0) + ' ms each', file.slice(root.length)); }
+  await s.close(); console.log('rendered', n, 'in', (Date.now() - t0) / 1000 | 0, 's'); }
+if (want('encode')) {
+  const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a], { stdio: 'inherit' }); fs.mkdirSync(pub('video'), { recursive: true });
+  // phone sets: every second frame, once small and once as a tall crop
+  for (const k of ['hero', 'eng']) { const src = ['-i', pub('film', k, 'full', '%03d.webp')]; const sets = { small: "select='not(mod(n,2))',scale=960:-2", ...(k === 'hero' ? { tall: "select='not(mod(n,2))',crop=500:900:'550+340*pow(clip((n-65)/60,0,1),2)*(3-2*clip((n-65)/60,0,1))':0,scale=540:-2" } : {}) }; for (const [d, vf] of Object.entries(sets)) { fs.mkdirSync(pub('film', k, d), { recursive: true }); ff(...src, '-vf', vf, '-fps_mode', 'passthrough', '-start_number', '0', '-c:v', 'libwebp', '-quality', '72', pub('film', k, d, '%03d.webp')); } }
+  ff('-framerate', '30', '-i', tmp('logo', '%03d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart', pub('video', 'logo.mp4'));
+  for (const k in REEL) { // a made-up engine note under every reel
+    const sr = 22050, N = sr * REEL[k], b = Buffer.alloc(44 + N * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + N * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(N * 2, 40);
+    let ph = 0, lp = 0, wind = 0; for (let i = 0; i < N; i++) { const t = i / sr, f = { wheelie: 62 + 34 * Math.sin(Math.min(t, 2) * .78) + 5 * Math.sin(t * 5), close: 21 + 2 * Math.sin(t * 2) + (t > 5 ? 26 * Math.sin((t - 5) * 1.04) : 0), burnout: 104 + 18 * Math.sin(t * 3.4), open: 74 + t * 4 }[k]; ph += f / sr; const p = ph % 1, q = (ph * .5) % 1, noise = Math.random() * 2 - 1; const pulse = Math.exp(-p * 7) * Math.sin(p * 40) + .5 * Math.exp(-q * 5) * Math.sin(q * 26) + noise * .16 * Math.exp(-p * 5); lp += (pulse - lp) * .32; wind += (noise - wind) * .04; b.writeInt16LE(Math.max(-1, Math.min(1, (lp * .75 + wind * (k === 'open' ? 1.6 : .4)) * Math.min(1, t * 3, (REEL[k] - t) * 3))) * 26000 | 0, 44 + i * 2); } fs.writeFileSync(tmp(k + '.wav'), b);
+    const inp = ['-framerate', '24', '-i', tmp('reel', k, '%03d.jpg')]; ff(...inp, '-i', tmp(k + '.wav'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '24', '-c:a', 'aac', '-b:a', '96k', '-shortest', '-movflags', '+faststart', pub('video', k + '.mp4')); ff(...inp, '-an', '-vf', 'scale=324:-2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '28', '-movflags', '+faststart', pub('video', k + '-loop.mp4')); ff('-i', tmp('reel', k, pad(k === 'wheelie' ? 84 : 60) + '.jpg'), '-quality', '80', pub('video', k + '.webp')); }
+  console.log('encoded');
+}
